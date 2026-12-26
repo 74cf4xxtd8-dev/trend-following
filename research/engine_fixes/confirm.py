@@ -5,6 +5,8 @@
 - 비용 = 세금 0.20% + 수수료 0.03% + 편도 슬리피지 x 2. 슬리피지는 0.11, 0.2, 0.3, 0.5%. A와 C 모두.
 - '백테스트와 크게 어긋남' = 모의 3개월의 거래당 평균이 과거 3개월 창(63거래일, 겹치지 않음, 포트폴리오가 산 거래의 청산분)의
   5~95% 밖. 창 안의 청산이 10건 미만이면 그 창은 뺀다.
+- (첫 결과를 본 뒤 더함) 위 창은 이긴 거래가 아직 안 끝나 늘 손실로 보인다. 그래서 모의와 똑같이 빈 계좌로 시작해, 창 안에 산 거래를
+  모두(청산은 실현, 보유는 창 끝 종가로 평가) 넣은 평균과 평가액 변화도 잰다. 창은 21거래일마다 시작해 서로 겹친다(fresh).
 - 표준오차는 진입 월로 묶어서도 잰다(같은 달 거래는 함께 움직인다).
 """
 import json
@@ -62,7 +64,7 @@ for acc, cl in cands.items():
     cl = [t for t in cl if t.entry_idx >= s0]
     o = res["acc"][acc] = {}
     for sl in SLIP:
-        K.COST = 0.0023 + 2 * sl
+        K.COST = round(0.0023 + 2 * sl, 6)
         for name, (lo, hi) in PER.items():
             s = next(i for i, d in enumerate(dates) if d >= lo)
             e = max(i for i, d in enumerate(dates) if d <= hi)
@@ -84,11 +86,42 @@ for acc, cl in cands.items():
     o["band"] = {"windows": len(w), "used": len(big), "q": [float(x) for x in np.quantile(big, [.05, .25, .5, .75, .95])] if big else None,
                  "closed_n_q": [float(x) for x in np.quantile([x[1] for x in w], [.05, .25, .5, .75, .95])],
                  "zero_entry_windows": sum(x[3] == 0 for x in w)}
+    fr = []
+    for b in range(s0, len(dates) - 62, 21):
+        e = b + 62
+        rq = replay([t for t in cl if b <= t.entry_idx <= e], b)
+        v, c = [], []
+        for x in rq.positions:
+            t = x.trade
+            if t.status == "closed" and t.exit_idx <= e:
+                c.append(t.ret)
+                v.append(t.ret)
+            else:
+                px = close[: e + 1, ix[t.code]]
+                px = px[~np.isnan(px)][-1]
+                v.append(t.mark(px, e))
+        nav = [x["nav"] for x in nav_series(rq, close, ix, b, e + 1)]
+        fr.append([dates[b], len(v), len(c), float(np.mean(v)) if v else None, float(np.mean(c)) if c else None,
+                   nav[-1] / K.CAPITAL - 1, float(max_drawdown(nav))])
+    Q = [.05, .25, .5, .75, .95]
+    g = [x for x in fr if x[1] >= 10]
+    gc = [x for x in fr if x[2] >= 10]
+    qt = lambda v: [float(x) for x in np.quantile(v, Q)]
+    o["fresh"] = {"windows": len(fr), "entries10": len(g), "closed10": len(gc), "entries_q": qt([x[1] for x in fr]), "closed_q": qt([x[2] for x in fr]),
+                  "all_mean_q": qt([x[3] for x in g]), "closed_mean_q": qt([x[4] for x in gc]), "closed_mean_positive": sum(x[4] > 0 for x in gc),
+                  "nav_q": qt([x[5] for x in g]), "mdd_q": qt([x[6] for x in g]), "closed_under30": sum(x[2] < 30 for x in fr), "no_entry": sum(x[1] == 0 for x in fr)}
+    o["fresh_windows"] = fr
+    hold = lambda ts: float(np.median([t.exit_idx - t.entry_idx for t in ts]))
+    o["hold_median"] = {"win": hold([t for t in done if t.ret > 0]), "loss": hold([t for t in done if t.ret <= 0])}
     st = [t.ret for t in done if t.reason in ("stop", "entry_day_stop")]
     o["stop"] = {"n": len(st), "mean": float(np.mean(st)), "q": [float(x) for x in np.quantile(st, [.01, .05, .5, .95])]}
     o["taken_sd"] = float(np.std([t.ret for t in done], ddof=1))
     o["taken_mean"] = float(np.mean([t.ret for t in done]))
     o["taken_n"] = len(done)
+    old = json.loads((Path(__file__).parent / "results.json").read_text())["bt"]
+    o["same_as_pr33"] = {n: {k: [old[f"with_delisted|all|{acc}|{n}"][k], v] for k, v in
+                             {"n": o[f"0.11|{n}"]["all"]["n"], "mean": o[f"0.11|{n}"]["all"]["mean"], "gate_mean": o[f"0.11|{n}"]["gate"]["mean"],
+                              "entries": o[f"0.11|{n}"]["entries"], "cagr": o[f"0.11|{n}"]["cagr"], "mdd": o[f"0.11|{n}"]["mdd"]}.items()} for n in PER}
 # A와 C 차이: 진입 월별 평균의 짝 비교(게이트 열린 날)
 mm = {}
 for acc, cl in cands.items():
