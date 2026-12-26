@@ -1,0 +1,37 @@
+name: research-confirm
+
+# 판정 기준 확정용 재계산(이슈 #31). 이 연구 브랜치에서만 돈다. 운영 배치·기록·알림과 무관하고 Secrets를 쓰지 않는다.
+on:
+  push:
+    branches: ["research/engine-fixes"]
+    paths: ["research/engine_fixes/confirm.py", ".github/workflows/research-confirm.yml"]
+
+permissions: {}
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions: {contents: write}   # 이 연구 브랜치에 결과 요약 커밋만
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt
+      - name: main의 지금 엔진(읽기 전용)
+        run: git fetch -q --depth=1 origin main && mkdir -p /tmp/engine && git archive FETCH_HEAD minervini | tar -x -C /tmp/engine && git rev-parse FETCH_HEAD
+      - id: c
+        uses: actions/cache@v4
+        with:
+          path: efcache
+          key: engine-fixes-bt-2026-12-21-v2
+      - if: steps.c.outputs.cache-hit != 'true'
+        run: python research/engine_fixes/compare.py fetch-bt --engine /tmp/engine
+      - run: python research/engine_fixes/confirm.py /tmp/engine efcache research/engine_fixes/confirm.json
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research/engine_fixes/confirm.json
+          git diff --cached --quiet && exit 0
+          git commit -m "research: 판정 기준 확정용 재계산 결과"
+          git push origin HEAD:${GITHUB_REF_NAME}
