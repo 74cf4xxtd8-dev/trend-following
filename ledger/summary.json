@@ -1,19 +1,19 @@
 {
- "as_of": "2026-12-29",
- "generated": "2026-12-30 00:07 KST",
+ "as_of": "2026-12-30",
+ "generated": "2026-12-30 20:51 KST",
  "gate": {
   "open": false,
-  "nh_pct": 3.8,
-  "breadth": 0.6076498422712934
+  "nh_pct": 5.4,
+  "breadth": 0.6608832807570978
  },
  "ftd": {
   "코스피": {
    "in_correction": true,
    "last_ftd": "2026-11-27",
    "correction_start": "2026-12-11",
-   "rally_day": 8,
+   "rally_day": 9,
    "volume_used": true,
-   "as_of": "2026-12-29",
+   "as_of": "2026-12-30",
    "events": [
     "2025-04-07 조정",
     "2025-04-23 FTD",
@@ -43,7 +43,7 @@
    "correction_start": "2026-10-26",
    "rally_day": null,
    "volume_used": true,
-   "as_of": "2026-12-29",
+   "as_of": "2026-12-30",
    "events": [
     "2025-01-03 FTD",
     "2025-03-25 조정",
@@ -69,12 +69,7 @@
  "warnings": [],
  "universe": 2538,
  "coverage": 1.0,
- "groups_top": [
-  "소프트웨어 개발 및 공급업",
-  "자동차 신품 부품 제조업",
-  "그외 기타 전문, 과학 및 기술 서비스업",
-  "기타 금융업"
- ],
+ "groups_top": [],
  "accounts": {
   "A": {
    "nav": 99788750.0,
@@ -86,8 +81,8 @@
    "next_size": 0.025
   },
   "C": {
-   "nav": 99684003.6231884,
-   "total_ret": -0.003159963768115892,
+   "nav": 99661358.69565217,
+   "total_ret": -0.003386413043478309,
    "mdd": -0.002579126647217156,
    "n_open": 1,
    "n_closed": 2,
